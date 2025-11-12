@@ -1,0 +1,102 @@
+#define BLYNK_TEMPLATE_ID "TMPL3FkZvWtjA"
+#define BLYNK_TEMPLATE_NAME "Quickstart Template"
+#define BLYNK_AUTH_TOKEN "B7r8J7f3SglpoNKZp0JQNZIJNsNTQn8D"
+ 
+#include <ESP8266WiFi.h>
+#include <BlynkSimpleEsp8266.h>
+ 
+
+char ssid[] = "Redmi";      
+char pass[] = "12356789h";  
+ 
+
+#define SOIL_PIN A0          
+#define RELAY_PIN D1         
+#define FLOW_PIN D2          
+ 
+
+int threshold = 700;        
+int soilValue;            
+bool pumpState = false;      
+
+volatile int pulseCount = 0;
+float calibrationFactor = 450.0;
+float totalLiters = 0.0;
+unsigned long oldTime = 0;
+ 
+
+void pulseCounter() {
+  pulseCount++;
+}
+ 
+
+void pumpOn() {
+  digitalWrite(RELAY_PIN, LOW);  
+  pumpState = true;
+  Blynk.virtualWrite(V2, 1);
+  Serial.println("Pump ON");
+}
+ 
+
+void pumpOff() {
+  digitalWrite(RELAY_PIN, HIGH);
+  pumpState = false;
+  Blynk.virtualWrite(V2, 0);
+  Serial.println(" Pump OFF ");
+}
+ 
+
+BLYNK_WRITE(V2) {
+  int value = param.asInt();
+  if (value == 1) pumpOn();
+  else pumpOff();
+}
+ 
+void setup() {
+  Serial.begin(9600);
+  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(FLOW_PIN, INPUT_PULLUP);
+  digitalWrite(RELAY_PIN, HIGH); 
+ 
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+ 
+
+  attachInterrupt(digitalPinToInterrupt(FLOW_PIN), pulseCounter, FALLING);
+ 
+  Serial.println(" Smart Plant Monitoring System");
+}
+ 
+void loop() {
+  Blynk.run();
+ 
+
+  soilValue = analogRead(SOIL_PIN);
+  Serial.print("value: ");
+  Serial.println(soilValue);
+ 
+  // Moisture percentage (0 ते 100%)
+  int moisturePercent = map(soilValue, 1023, 0, 0, 100);
+  Blynk.virtualWrite(V1, moisturePercent);
+ 
+  // Auto pump control logic
+  if (soilValue > threshold && !pumpState) {  
+    pumpOn();
+  }
+  else if (soilValue <= threshold && pumpState) {  
+    pumpOff();
+  }
+ 
+  // Flow Sensor counting (future use)
+  unsigned long currentTime = millis();
+  if (currentTime - oldTime > 1000) {
+    detachInterrupt(digitalPinToInterrupt(FLOW_PIN));
+    totalLiters += (pulseCount / calibrationFactor);
+    Blynk.virtualWrite(V3, totalLiters);  
+    pulseCount = 0;
+    oldTime = currentTime;
+    attachInterrupt(digitalPinToInterrupt(FLOW_PIN), pulseCounter, FALLING);
+  }
+ 
+  delay(1000); 
+ 
