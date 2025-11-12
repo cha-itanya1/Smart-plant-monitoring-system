@@ -1,1 +1,1 @@
-# Smart-plant-monitoring-system
+# smart solar 
